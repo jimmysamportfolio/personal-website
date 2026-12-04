@@ -16,7 +16,7 @@ export function RepoTimesFigure() {
   return (
     <figure>
       <div className="frame"><div className="inner">
-        <svg viewBox={`0 0 600 ${h}`} role="img" aria-label="Median check time fell in all six repos. cedar-service, our main service, went from 9.8 to 3.1 minutes.">
+        <svg viewBox={`0 0 600 ${h}`} role="img" aria-label="Median check time fell in all six repos. cedar-service, our main service, went from about 10 minutes to about 3.">
           <g className="lg-row">
             <circle className="rt-before" cx="6" cy="12" r="5" />
             <text className="lbl" x="16" y="16">Nov 16 to 29</text>

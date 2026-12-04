@@ -15,6 +15,7 @@
 .post ul, .post ol{ margin: 0 0 18px; padding-left: 1.25em; }
 .post li{ margin: 0 0 9px; padding-left: 2px; }
 .post li::marker{ color: var(--ink-3); }
+.post code{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86em; color: var(--ink); background: var(--wash); border-radius: 5px; padding: 1px 5px; }
 .post article a{ color: var(--ink); text-decoration: underline; text-decoration-color: var(--ink-4); text-underline-offset: 3px; }
 
 .post .asof{ font-size: 14px; color: var(--ink-3); margin: 36px 0 14px; }
