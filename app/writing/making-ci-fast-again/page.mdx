@@ -30,7 +30,7 @@ So I spent the last week on it. I ran it the same way as the rest of the factory
 <ul className="stats">
   <li><b>9.8 → 2.8</b><span>minutes for the median PR check in our main service</span></li>
   <li><b>68%</b><span>lower CI cost per run in our main service, before the move to Arm</span></li>
-  <li><b>$57-61</b><span>a day for CI across six repos, down from $146-211 on busy November days</span></li>
+  <li><b>60%</b><span>less spent on CI per day across six repos, on a similar number of runs</span></li>
   <li><b>4-10x</b><span>faster typecheck across 7 repos, with TypeScript 7</span></li>
   <li><b>130 → 21</b><span>seconds to lint our main service, after moving to oxlint</span></li>
   <li><b>7,917</b><span>lines of dead code and tests deleted along the way</span></li>
@@ -62,7 +62,7 @@ I expected to need new infrastructure. Most of the time went to settings nobody 
 - **The lint cache was deleted on every run.** A small check that ran after ESLint created its own ESLint instance with caching off, and ESLint deletes the cache file when caching is off. Lint on a PR went from about 7 minutes to about 1 once the cache survived.
 - **One test runner started 35 workers on 8 CPUs.** Node sees the host's 36 cores, not the container's 8, so vitest picked a worker count for the host, and the workers slowed each other down. Another repo had the opposite bug: 2 workers on an 8-CPU machine.
 - **We paid for CPUs we didn't use.** Each unit-test machine could use 6 CPUs, but its 3 test workers used about 3.6. A fourth worker cut the job's cost by about 9%.
-- **One check cost 200 credits a run for a cache.** Docker layer caching had been added to every PR in one repo two days before we found it. It raised that repo's cost per run by about 70%.
+- **One cache cost more than it saved.** Docker layer caching had been added to every PR in one repo two days before we found it. It raised that repo's cost per run by about 70%.
 - **One workflow gated nothing.** A GitHub Actions job re-ran typecheck and every unit test on each push, and no merge waited on it.
 
 Each of these was a line of config that someone, often an agent, added and nobody measured. None of them failed loudly.
@@ -77,7 +77,7 @@ The tables killed more ideas than they confirmed:
 - **Turning off test isolation broke things.** At least six specs leaked state into the next one, in an order-dependent way.
 - **My own guess was wrong.** Our main repo is 626 MB, and 428 MB of that is 817 database migration snapshots. I thought they slowed every checkout. They compress to about 2 MB, so checkout barely moved. Pruning them would still cut a database check from about 107 to 62 seconds, so that change is in review.
 
-The best find came from a probe of 22 machine types. On CircleCI's newer Arm machines, our unit tests cost 172 credits instead of about 306, and ran in 111 seconds instead of 142, with the same results. The first full PR run on Arm cost 230 credits, against 450 to 470 the day before. Arm pricing there is still in beta, so we watch it.
+The best find came from a probe of 22 machine types. On CircleCI's newer Arm machines, our unit tests cost about 45% less and ran in 111 seconds instead of 142, with the same results. The first full PR run on Arm cost about half as much as the day before. Arm pricing there is still in beta, so we watch it.
 
 Experiments have a cost too. One afternoon our experiment runs used up the org's limit on jobs running at once, and real PRs queued behind them for up to 4 minutes.
 
@@ -85,7 +85,7 @@ Experiments have a cost too. One afternoon our experiment runs used up the org's
 
 In the last post I said the bigger win was how much each test loads before it runs. That held up. An agent profiled the suite, and 85 to 95% of a spec file's time went to loading code, not running tests.
 
-- **Load the big module only when a test uses it.** Most specs imported our provider registry, which pulls in much of the app, without calling it. Loading it lazily cut the unit-test job from about 195 to 150 seconds. A new lint rule blocks the import path that would skip the lazy loader.
+- **Load the big module only when a test uses it.** Most specs imported one large module, which pulls in much of the app, without calling it. Loading it lazily cut the unit-test job from about 195 to 150 seconds. A new lint rule blocks the import path that would skip the lazy loader.
 - **Run tests outside Jest's sandbox.** Jest runs each file in a separate context, where reading a global is about 30x slower. One scoring spec took 47.5 seconds there and 9.1 seconds with plain globals.
 - **Cut work the assertions don't need.** Six spec files spent 143 seconds of a full run on it. One in-memory test store deep-copied all of its state on every transaction. Copying only the changed table took the 24 specs that use it from 85 to 16 seconds.
 
@@ -99,7 +99,7 @@ Now a PR push runs only the specs that import the changed files, plus about 258 
 
 To trust the selector, an agent replayed our last 50 merges through it. It would have caught 8 of the 9 failures the merge queue caught. The ninth was a known flaky test that the old setup missed too. We also pushed a deliberately broken selector to confirm its own tests fail.
 
-The same logic applies to whole jobs. Our move from npm to pnpm added a Docker image build to every PR, so a broken Dockerfile would fail before merge. It almost never caught anything. The main service's image build failed once in 794 runs over 90 days. Our web app's failed twice in 485, and both times another job had already failed. Now the build runs only when a file that goes into the image changes. That saves about 1,200 credits a day in one repo, and main still builds every image before it deploys.
+The same logic applies to whole jobs. Our move from npm to pnpm added a Docker image build to every PR, so a broken Dockerfile would fail before merge. It almost never caught anything. The main service's image build failed once in 794 runs over 90 days. Our web app's failed twice in 485, and both times another job had already failed. Now the build runs only when a file that goes into the image changes. Main still builds every image before it deploys.
 
 <h2><span className="num">6</span>Swap a tool only when you can prove parity</h2>
 
@@ -118,7 +118,7 @@ Faster CI also made flaky tests easier to find. Running more test files at once 
 
 ## What's next
 
-- **Load less in each test.** Loading code is still about two thirds of unit-test time. Most of it comes through one chain of imports from auth into the database layer.
+- **Load less in each test.** Loading code is still about two thirds of unit-test time. Most of it comes through one long chain of imports.
 - **Shorten the release gate.** Our integration suite runs eight test lanes one after another, about 50 minutes, because they share one database. By an agent's estimate, giving each lane its own data would bring it to about 17 minutes.
 - **Let the watcher fix things.** Today the morning check reports. Next, it should open the fix PR for anything it finds.
 

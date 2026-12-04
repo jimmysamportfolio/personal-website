@@ -49,7 +49,7 @@ My setup had it upside down. When an agent repeated a mistake, I added a line to
 
 Two of our repos had no linter at all, and two used stock configs. Each now has rules for the mistakes agents make most: bare `JSON.parse` without a schema, `as unknown as` casts, untyped `Record<string, unknown>` objects, module-level `let`, and functions with more than four positional arguments.
 
-The trick is a suppressions file. It records every existing violation by file and rule, so old code still passes. A new violation fails CI. A fixed one fails too, until you shrink the recorded count, so the count can only go down. In one engine, the file started with 1,065 violations in 226 files.
+The trick is a suppressions file. It records every existing violation by file and rule, so old code still passes. A new violation fails CI. A fixed one fails too, until you shrink the recorded count, so the count can only go down. In one repo, the file started with 1,065 violations in 226 files.
 
 Every rule's error message also says what to do instead. An agent often reads only the lint message before it fixes a line, and stock messages only say what is wrong. A spec fails any rule whose message doesn't name a fix.
 
@@ -106,11 +106,11 @@ I also rebuilt pstack as my own skill pack, [jstack](https://github.com/jimmysam
 
 Dead code is a prompt too, because agents copy patterns from files nobody uses. Agents found and deleted about 18,600 lines of dead code, dead tests and unused feature flags in 19 PRs. Before each deletion, they searched every other repo for callers.
 
-The same goes for stale PRs. Months-old PRs cluttered every list an agent read. I asked each author still at Cedar, then closed 48.
+The same goes for stale PRs. Months-old PRs cluttered every list an agent read. I asked each author still on the team, then closed 48.
 
 ## What's next
 
-- **Make the checks block.** Two engines run type-aware lint that still isn't a required check, so a PR can merge with a new violation.
+- **Make the checks block.** Two repos run type-aware lint that still isn't a required check, so a PR can merge with a new violation.
 - **Port the rules that matter most.** Her headline rule bans `useEffect` outside framework code. Our two React apps have 816 and 229 calls and no rule.
 - **Build verification next.** Her team spends most of its tokens on agents that drive the real app and show proof. Only one of our repos has that, and it has no map of features to prove.
 - **Make the routines lower a count.** Each weekly cleanup agent should shrink a recorded count and propose one new check.

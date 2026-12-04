@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { animateWhileVisible, ease, lerp, useReducedMotion } from "./util";
 
 const JOBS = ["Unit tests", "Lint", "Build and typecheck", "Database tests"];
-/** Seconds per job at each step, in JOBS order. Medians from cedar-service's CircleCI runs, rounded. */
+/** Seconds per job at each step, in JOBS order. Medians from our main service's CircleCI runs, rounded. */
 const STEPS: { label: string; note: string; s: number[] }[] = [
   { label: "Before", note: "Jobs run side by side. The slowest sets the wait.", s: [630, 435, 365, 175] },
   { label: "TypeScript 7", note: "Typecheck got 6x faster. The wait didn't move.", s: [630, 435, 90, 175] },
