@@ -24,13 +24,13 @@ export const metadata = {
 
 Three weeks ago, in [Building a Software Factory](/writing/building-a-software-factory), I wrote that CI had become our bottleneck. Agents write tests because we tell them to. Our main service went from 314 test files in June to 2,718 in November, and the median PR pipeline got about 4x slower. Adding machines bought time, but it didn't change the trend.
 
-So I spent the last week on it. I ran it the same way as the rest of the factory: one agent kept the plan and a log, and each repo got its own agent in its own worktree. I made the call on anything that changed the build. About 60 PRs later, here is where things stand.
+So I spent the last week on it. I ran it the same way as the rest of the factory. One agent kept the plan and a log, and each repo got its own agent in its own worktree. I made the call on anything that changed the build. About 60 PRs later, here is where things stand.
 
 <p className="asof">As of December 3, 2026</p>
 <ul className="stats">
   <li><b>9.8 → 2.8</b><span>minutes for the median PR check in our main service</span></li>
   <li><b>68%</b><span>lower CI cost per run in our main service, before the move to Arm</span></li>
-  <li><b>60%</b><span>less spent on CI per day across six repos, on a similar number of runs</span></li>
+  <li><b>$57-61</b><span>a day for CI across six repos, down from $146-211 on busy November days</span></li>
   <li><b>4-10x</b><span>faster typecheck across 7 repos, with TypeScript 7</span></li>
   <li><b>130 → 21</b><span>seconds to lint our main service, after moving to oxlint</span></li>
   <li><b>7,917</b><span>lines of dead code and tests deleted along the way</span></li>
@@ -52,17 +52,15 @@ CI jobs run side by side, so the slowest job sets how long a check takes. Typech
 
 In the main service, unit tests set the wait at about 10.5 minutes. Once we fixed those, lint did. Once we fixed lint, unit tests did again. Each fix moves the bottleneck to the next job. Now three jobs finish within 25 seconds of each other, so the next real gain needs two of them to move.
 
-Before you optimize anything, line up your jobs and find the slowest one.
-
 <h2><span className="num">2</span>Read the config like a bug report</h2>
 
 I expected to need new infrastructure. Most of the time went to settings nobody had measured:
 
 - **A debug flag made unit tests 2.7x slower.** `--detectOpenHandles` was on in CI. It can never fail a build.
 - **The lint cache was deleted on every run.** A small check that ran after ESLint created its own ESLint instance with caching off, and ESLint deletes the cache file when caching is off. Lint on a PR went from about 7 minutes to about 1 once the cache survived.
-- **One test runner started 35 workers on 8 CPUs.** Node sees the host's 36 cores, not the container's 8, so vitest picked a worker count for the host, and the workers slowed each other down. Another repo had the opposite bug: 2 workers on an 8-CPU machine.
+- **One test runner started 35 workers on 8 CPUs.** Node sees the host's 36 cores, not the container's 8, so vitest sized its workers for the host. The workers slowed each other down. Another repo had the opposite bug: 2 workers on an 8-CPU machine.
 - **We paid for CPUs we didn't use.** Each unit-test machine could use 6 CPUs, but its 3 test workers used about 3.6. A fourth worker cut the job's cost by about 9%.
-- **One cache cost more than it saved.** Docker layer caching had been added to every PR in one repo two days before we found it. It raised that repo's cost per run by about 70%.
+- **One check paid 200 credits a run for a cache.** Docker layer caching had been added to every PR in one repo two days before we found it. It raised that repo's cost per run by about 70%.
 - **One workflow gated nothing.** A GitHub Actions job re-ran typecheck and every unit test on each push, and no merge waited on it.
 
 Each of these was a line of config that someone, often an agent, added and nobody measured. None of them failed loudly.
@@ -71,15 +69,15 @@ Each of these was a line of config that someone, often an agent, added and nobod
 
 For anything that wasn't a plain bug, each repo's agent got a do-not-merge PR, a budget of three CI runs, and a list of variants to try. It came back with a table and a recommended shape. Six repos ran at once.
 
-The tables killed more ideas than they confirmed:
+The tables ruled out more ideas than they confirmed:
 
 - **Bigger machines saved nothing.** CircleCI's CPU limit and price both grow with machine size, so the same work costs the same. The lever was running more test files at once on each machine.
 - **Turning off test isolation broke things.** At least six specs leaked state into the next one, in an order-dependent way.
-- **My own guess was wrong.** Our main repo is 626 MB, and 428 MB of that is 817 database migration snapshots. I thought they slowed every checkout. They compress to about 2 MB, so checkout barely moved. Pruning them would still cut a database check from about 107 to 62 seconds, so that change is in review.
+- **My own guess was wrong.** Our main repo is 626 MB, and 428 MB of that is 817 database migration snapshots. I thought they slowed every checkout. They compress to about 2 MB, so checkout barely moved. Pruning them still cut a database check from about 107 to 62 seconds in our test runs.
 
-The best find came from a probe of 22 machine types. On CircleCI's newer Arm machines, our unit tests cost about 45% less and ran in 111 seconds instead of 142, with the same results. The first full PR run on Arm cost about half as much as the day before. Arm pricing there is still in beta, so we watch it.
+The best find came from a probe of 22 machine types. On CircleCI's newer Arm machines, our unit tests cost 172 credits instead of about 306. They also ran in 111 seconds instead of 142, with the same results. The first full PR run on Arm cost 230 credits, against 450 to 470 the day before. Arm pricing there is still in beta.
 
-Experiments have a cost too. One afternoon our experiment runs used up the org's limit on jobs running at once, and real PRs queued behind them for up to 4 minutes.
+Experiments have a cost too. One afternoon our experiment runs used up the org's limit on jobs running at once. Real PRs queued behind them for up to 4 minutes.
 
 <h2><span className="num">4</span>Make each test cheaper</h2>
 
@@ -89,17 +87,17 @@ In the last post I said the bigger win was how much each test loads before it ru
 - **Run tests outside Jest's sandbox.** Jest runs each file in a separate context, where reading a global is about 30x slower. One scoring spec took 47.5 seconds there and 9.1 seconds with plain globals.
 - **Cut work the assertions don't need.** Six spec files spent 143 seconds of a full run on it. One in-memory test store deep-copied all of its state on every transaction. Copying only the changed table took the 24 specs that use it from 85 to 16 seconds.
 
-For the test changes, an agent broke the code under test on purpose and confirmed the specs still failed. A fast test that can't fail is worse than a slow one.
+For the test changes, an agent broke the code under test on purpose and confirmed the specs still failed.
 
 <h2><span className="num">5</span>Run less on a PR, everything before merge</h2>
 
 Before, every push to a PR in the main service ran all 3,326 unit test files and linted all 7,300 source files. Then main re-linted after each merge.
 
-Now a PR push runs only the specs that import the changed files, plus about 258 guard specs that always run, such as lint rule tests and any spec that reads files or runs commands. It runs the full suite when a change could affect every spec, such as a lockfile or test config change. Lint only re-checks changed files. The merge queue still runs everything, so main is as protected as before, and main no longer re-lints a commit the queue already checked.
+Now a PR push runs only the specs that import the changed files. About 258 guard specs always run too, such as lint rule tests and any spec that reads files or runs commands. It runs the full suite when a change could affect every spec, such as a lockfile or test config change. Lint only re-checks changed files. The merge queue still runs everything, so main is as protected as before. Main also no longer re-lints a commit the queue already checked.
 
 To trust the selector, an agent replayed our last 50 merges through it. It would have caught 8 of the 9 failures the merge queue caught. The ninth was a known flaky test that the old setup missed too. We also pushed a deliberately broken selector to confirm its own tests fail.
 
-The same logic applies to whole jobs. Our move from npm to pnpm added a Docker image build to every PR, so a broken Dockerfile would fail before merge. It almost never caught anything. The main service's image build failed once in 794 runs over 90 days. Our web app's failed twice in 485, and both times another job had already failed. Now the build runs only when a file that goes into the image changes. Main still builds every image before it deploys.
+The same logic applies to whole jobs. Our move from npm to pnpm added a Docker image build to every PR, so a broken Dockerfile would fail before merge. It almost never caught anything. The main service's image build failed once in 794 runs over 90 days. Our web app's failed twice in 485, and both times another job had already failed. Now the build runs only when a file that goes into the image changes. That saves about 1,200 credits a day in one repo, and main still builds every image before it deploys.
 
 <h2><span className="num">6</span>Swap a tool only when you can prove parity</h2>
 
@@ -112,9 +110,9 @@ Two tool swaps made a big difference, and both needed proof that nothing got wea
 
 A scheduled agent now checks CI every weekday morning. It reports each repo's median and slow-end check times, failure rate, and cost per run against the November baseline, and it lists flaky specs.
 
-It has paid for itself already. It caught the Docker cache cost two days after it landed. It traced two failure-rate spikes to single feature branches failing their own tests, so nobody chased CI for them.
+It caught the Docker cache cost two days after it landed. It traced two failure-rate spikes to single feature branches failing their own tests, so nobody chased CI for them.
 
-Faster CI also made flaky tests easier to find. Running more test files at once on each machine made CI busier, and some tests broke under the load. One was a real bug: Node timers can fire up to a millisecond early, so a watcher in our code could give up on a read before its full window had passed. Every flaky-test fix shipped with proof: the old test failed 3 out of 3 or 5 out of 5 times under load, and the new one passed 10 out of 10.
+Faster CI also made flaky tests easier to find. Running more test files at once on each machine made CI busier, and some tests broke under the load. One was a real bug. Node timers can fire up to a millisecond early, so a watcher in our code could give up on a read before its full window had passed. Every flaky-test fix shipped with proof. Under load, the old test failed in every run, 3 of 3 or 5 of 5, and the new one passed 10 of 10.
 
 ## What's next
 
