@@ -3,7 +3,7 @@ import { Clouds } from "@/components/Clouds";
 import { EmailPill } from "@/components/EmailPill";
 import { ExternalArrow, NextArrow } from "@/components/icons";
 import { Peek } from "@/components/Peek";
-import { POST_SLUG, POST_TITLE } from "@/content/posts";
+import { POSTS, postMonth } from "@/content/posts";
 import "./home.css";
 
 type Row = { name: string; by?: string; meta: string; desc?: string; href: string; peek: string; external?: boolean };
@@ -20,7 +20,7 @@ const SIDE_QUESTS: Row[] = [
   { name: "PRD+", meta: "1st of 20", desc: "Chrome extension for writing product specs, built for TELUS.", href: "/project/prd", peek: "prd" },
 ];
 
-const WRITING: Row[] = [{ name: POST_TITLE, meta: "Nov 2026", href: `/writing/${POST_SLUG}`, peek: "factory" }];
+const WRITING: Row[] = POSTS.map((p) => ({ name: p.title, meta: postMonth(p.date), href: `/writing/${p.slug}`, peek: p.peek }));
 
 const LINKS = [
   { label: "LinkedIn", href: "https://www.linkedin.com/in/jimmy-sam-13b7b8297/" },
