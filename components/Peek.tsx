@@ -145,6 +145,18 @@ export function Peek() {
           <text x="159" y="126" textAnchor="middle">CI</text>
         </svg>
       </div>
+      <div className="pv pv-art pv-prompt" data-pane="prompt">
+        <svg viewBox="0 0 240 180">
+          <rect className="doc" x="38" y="34" width="164" height="112" rx="10" />
+          <rect className="code" x="52" y="52" width="96" height="6" rx="3" />
+          <rect className="cm" x="60" y="64" width="70" height="6" rx="3" />
+          <rect className="code" x="52" y="76" width="120" height="6" rx="3" />
+          <rect className="cm" x="60" y="88" width="84" height="6" rx="3" />
+          <rect className="code" x="52" y="100" width="108" height="6" rx="3" />
+          <rect className="cm" x="60" y="112" width="60" height="6" rx="3" />
+          <rect className="code" x="52" y="124" width="132" height="6" rx="3" />
+        </svg>
+      </div>
       <div className="pv pv-art pv-ci" data-pane="ci">
         <svg viewBox="0 0 240 180">
           <path className="w" d="M168,40 V140" />

@@ -138,3 +138,16 @@
 .post .rt-before{ fill: var(--card); stroke: var(--ink-3); stroke-width: 1.5; }
 .post .rt-after{ fill: var(--accent); }
 .post .rt-link{ stroke: var(--ink-5); stroke-width: 2; }
+
+/* Pyramid */
+.post .py{ fill: var(--wash); stroke: var(--rule); stroke-width: 1; }
+.post .py-top{ fill: var(--accent-wash); stroke: var(--accent); }
+.post .py-t{ font-size: 13px; font-weight: 600; fill: var(--ink); }
+.post .py-rule{ stroke: var(--ink-5); stroke-width: 1; stroke-dasharray: 2 3; }
+
+/* Tables */
+.post .tbl{ overflow-x: auto; margin: 24px 0 30px; }
+.post .tbl table{ width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.post .tbl th{ text-align: left; font-weight: 500; color: var(--ink); border-bottom: 1px solid var(--rule); padding: 0 12px 8px 0; }
+.post .tbl td{ border-bottom: 1px solid var(--wash); padding: 9px 12px 9px 0; }
+.post .tbl td:not(:first-child), .post .tbl th:not(:first-child){ text-align: right; }
