@@ -13,7 +13,7 @@ export function CommentShareFigure() {
       ]}
       ticks={[0, 5, 10, 15, 20, 25]}
       format={(v) => `${v}%`}
-      legend={["Nov 25", "Nov 29"]}
+      legend={["Before the cut", "After"]}
       aria="Comment share fell from 17 to 22 percent to under 5 percent in four repos. Our main service, cedar-service, hasn't started."
       tableCaption="Comment lines as a share of code lines"
       caption="Comment lines as a share of TypeScript lines, from the counting scripts committed to each repo. Our main service waits on a shared comments guide its owner is writing."

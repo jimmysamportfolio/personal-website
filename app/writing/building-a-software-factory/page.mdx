@@ -139,3 +139,5 @@ Each shard increase bought back about a quarter of the job. The suite still grew
 1. **Guard shared resources first.** Limit heavy work, make the fast path the default, and give everything an agent creates an expiry.
 2. **Write the merge rule down.** Decide which PRs an agent may queue on its own and which always go to a person. No "tests pass" without a run.
 3. **Track CI every week.** If agents write your tests, the suite will grow faster than you expect. Shard by memory, and leave the trigger in the config so the next person knows when to act.
+
+<p className="asof">Update, December 3, 2026: I wrote two follow-ups. [Making CI Fast Again](/writing/making-ci-fast-again) covers the CI work, and [The Codebase Is the Prompt](/writing/the-codebase-is-the-prompt) covers the cleanup that changed what agents read.</p>
