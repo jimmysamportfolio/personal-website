@@ -27,6 +27,9 @@ export function PyramidFigure() {
             );
           })}
         </svg>
+        <ol className="sr-only">
+          {LAYERS.map((l) => <li key={l.name}>{l.name}: {l.ex}</li>)}
+        </ol>
       </div></div>
       <figcaption>Lauren Tan&apos;s inverse pyramid, as pstack teaches it. Each example on the right is a change we made in the last two weeks.</figcaption>
     </figure>
