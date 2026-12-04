@@ -127,3 +127,13 @@
   .post .dek{ font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce){ .post .pulses{ display: none; } }
+
+/* Critical path */
+.post .cp-bar{ fill: var(--dot); transition: fill .2s; }
+.post .cp-bar.slowest{ fill: var(--accent); }
+.post .wall{ stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
+
+/* Repo times */
+.post .rt-before{ fill: var(--card); stroke: var(--ink-3); stroke-width: 1.5; }
+.post .rt-after{ fill: var(--accent); }
+.post .rt-link{ stroke: var(--ink-5); stroke-width: 2; }

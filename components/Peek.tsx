@@ -145,6 +145,20 @@ export function Peek() {
           <text x="159" y="126" textAnchor="middle">CI</text>
         </svg>
       </div>
+      <div className="pv pv-art pv-ci" data-pane="ci">
+        <svg viewBox="0 0 240 180">
+          <path className="w" d="M168,40 V140" />
+          <rect className="lane" x="40" y="52" width="160" height="12" rx="4" />
+          <rect className="lane" x="40" y="74" width="160" height="12" rx="4" />
+          <rect className="lane" x="40" y="96" width="160" height="12" rx="4" />
+          <rect className="lane" x="40" y="118" width="160" height="12" rx="4" />
+          <rect className="job j1" x="40" y="52" width="128" height="12" rx="4" />
+          <rect className="job j2" x="40" y="74" width="92" height="12" rx="4" />
+          <rect className="job j3" x="40" y="96" width="76" height="12" rx="4" />
+          <rect className="job j4" x="40" y="118" width="40" height="12" rx="4" />
+          <text x="40" y="38">10 min to 3</text>
+        </svg>
+      </div>
     </div>
   );
 }
