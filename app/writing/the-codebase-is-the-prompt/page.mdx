@@ -1,0 +1,123 @@
+import { CommentShareFigure } from "@/components/post/CommentShareFigure";
+import { PyramidFigure } from "@/components/post/PyramidFigure";
+import { RatchetFigure } from "@/components/post/RatchetFigure";
+
+export const metadata = {
+  title: "The Codebase Is the Prompt",
+  description: "An update on the software factory: what changed after I adopted Lauren Tan's pstack and cleaned up five repos.",
+  alternates: { canonical: "/writing/the-codebase-is-the-prompt" },
+  openGraph: {
+    type: "article",
+    title: "The Codebase Is the Prompt",
+    description: "An update on the software factory: what changed after I adopted Lauren Tan's pstack and cleaned up five repos.",
+    url: "/writing/the-codebase-is-the-prompt",
+    publishedTime: "2026-12-03",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "The Codebase Is the Prompt" }],
+  },
+};
+
+<p className="eyebrow rise">Writing</p>
+
+# The Codebase Is the Prompt
+
+<p className="dek">An update on the software factory: what changed after I adopted Lauren Tan's pstack and cleaned up five repos.</p>
+<p className="byline">Jimmy Sam · December 2026</p>
+
+In [Building a Software Factory](/writing/building-a-software-factory), I described how agents write most of my code at Cedar: they take tickets, run on a schedule, and wait in the merge queue like everyone else. Since then I've merged 438 more PRs, for 2,129 since March.
+
+The biggest change in those three weeks wasn't more agents. It was changing what they read.
+
+Agents copy what they find. Every file an agent opens is part of its prompt, so a repo full of stale comments, loose types and old workarounds teaches it to write more of them. Lauren Tan, who wrote [pstack](https://github.com/cursor/plugins/tree/main/pstack), puts it this way: the codebase is the prompt. By her count in [a recent talk](https://www.teamday.ai/ai/lauren-tan-spacexsi-grok-bot-11000-agent-prs-lint-rules), her team ships about 11,000 agent PRs a month, and 0.5% get reverted.
+
+Her method ranks where to fix a mistake an agent keeps making. Change the code so the mistake can't happen. If you can't, make the types reject it. Then a lint rule whose error tells the agent the fix. Then a test. Write it in a rules file only when nothing else can hold it.
+
+<PyramidFigure />
+
+My setup had it upside down. When an agent repeated a mistake, I added a line to a rules file. Here is what I changed.
+
+<p className="asof">As of December 3, 2026</p>
+<ul className="stats">
+  <li><b>225k</b><span>lines removed in 39 reviewed comment PRs across four repos</span></li>
+  <li><b>1,177 → 60</b><span>lines of rules every agent session loads, in our biggest UI repo</span></li>
+  <li><b>103 → 0</b><span>app imports inside our database layer, held there by a lint rule</span></li>
+  <li><b>4</b><span>more repos with lint rules that record old violations and fail new ones</span></li>
+  <li><b>8.75 vs 9.5</b><span>task score with all our agent docs, against a short root file alone</span></li>
+  <li><b>48</b><span>stale PRs closed, each with its author's OK</span></li>
+</ul>
+
+<h2><span className="num">1</span>Turn corrections into checks</h2>
+
+Two of our repos had no linter at all, and two used stock configs. Each now has rules for the mistakes agents make most: bare `JSON.parse` without a schema, `as unknown as` casts, untyped `Record<string, unknown>` objects, module-level `let`, and functions with more than four positional arguments.
+
+The trick is a suppressions file. It records every existing violation by file and rule, so old code still passes. A new violation fails CI. A fixed one fails too, until you shrink the recorded count, so the count can only go down. In one engine, the file started with 1,065 violations in 226 files.
+
+Every rule's error message also says what to do instead. An agent often reads only the lint message before it fixes a line, and stock messages only say what is wrong. A spec fails any rule whose message doesn't name a fix.
+
+The rules aren't only for code. A CI check now allows only listed files in the root of four repos. Our main service's root held 30 leftover build contracts, decision logs and screenshots from past agent runs, and new agents read the stale contracts as current.
+
+<h2><span className="num">2</span>Fix the architecture first</h2>
+
+The widest layer of the pyramid paid off the most. In our main service, the database layer is supposed to sit at the bottom, but 100 of its files imported app code. Type-checking one database model pulled in about 2,750 files, and the typecheck needed a 12 GB heap.
+
+So I wrote a lint rule that blocks app imports in the database layer. The first PR fixed the easy cases and recorded the 103 that were left. Agents then removed them, about one directory per PR.
+
+<RatchetFigure />
+
+At zero, the layer became its own TypeScript project, which the compiler now checks separately. Our config file's import chain went from 2,700 files to 20, with a spec that fails above 25. Typecheck's peak memory fell from 10.2 GB to about 7.5. The same week, TypeScript 7 made typecheck 6 to 9 times faster, which I wrote up in [Making CI Fast Again](/writing/making-ci-fast-again).
+
+<h2><span className="num">3</span>Delete the comments agents copy</h2>
+
+Comments were 17 to 22% of every repo's lines. Many were agent-written: ticket codes, design-section cites and narration of the code below them. Agents copied that style into every new file.
+
+Her team bans about 99% of comments. I went close to that. A comment stays only if a competent reader would make a real mistake without it: a vendor quirk, a contract with another repo, a timing hazard, or a tool directive. An agent made the cuts one directory at a time, with scripts committed to each repo so every batch follows the same rules. I reviewed every batch before it merged.
+
+<CommentShareFigure />
+
+A lint rule now fails any new comment that cites a ticket, a design section or a milestone. Its message says: "Say the reason in plain words without the ticket or section, or delete the comment. The history lives in git and the PR."
+
+<h2><span className="num">4</span>Measure the rules files before you trust them</h2>
+
+Every Claude Code session in our biggest UI repo loaded 1,177 lines of rules before it read any code. I cut the always-loaded rules in four repos, keeping a rule only if it is still true, an agent can't learn it from the code, and no check enforces it. That repo went to 60 lines, and the other three to 25, 61 and 66.
+
+Our main service has the most rules, so I tested them first with her audit method. I mined 144 of my past sessions to see which docs agents actually loaded. About half the text, 70 files, was never loaded or opened. Then nine fresh agents redid the same merged change with three sets of docs, three agents each, and a separate agent graded the blinded results against hidden tests.
+
+<div className="tbl">
+  <table>
+    <thead><tr><th>Docs the agent had</th><th>Median score</th><th>Tool calls</th></tr></thead>
+    <tbody>
+      <tr><td>Everything we have</td><td>8.75</td><td>82</td></tr>
+      <tr><td>Domain rules and a short root file</td><td>9.5</td><td>92</td></tr>
+      <tr><td>The short root file alone</td><td>9.5</td><td>103</td></tr>
+    </tbody>
+  </table>
+</div>
+
+More docs didn't make better code. They made faster agents: fewer tool calls, because the docs saved exploring. Every miss was the same mistake, and our best guess is that an always-loaded rule pointed agents toward it. This was one task, so I treat it as a strong hint, not a verdict. It was enough to plan the cuts.
+
+<h2><span className="num">5</span>Do the same for my own mistakes</h2>
+
+The method works on how I run agents too. I mined about 6,300 messages I had typed into Claude Code and found about 140 corrections. The top three: replies that lacked context, like a PR number with no description (28 times), agents that went quiet instead of finishing (25), and agents asking permission for work they could do themselves (16). Most of those already had a rule written down. The rule didn't hold.
+
+So they became hooks. One checks every reply before I see it. It has blocked 77 replies that promised to wait on something without setting a timer, and 42 that named a PR by number alone. Another refuses full local test runs and typechecks, since CI is fast now and many agents share my laptop.
+
+I also rebuilt pstack as my own skill pack, [jstack](https://github.com/jimmysamportfolio/jstack), with credit to hers. One skill loads on every coding task. It states the goal, picks a workflow, and sets what counts as proof. Seven more are ones I type, one per moment in my day: before starting, understanding code, catching up, stress-testing a change, shipping it, learning from a mistake, and automating a chore. Behind them sit 24 principles and 15 workflows that load only when needed. It is written to work with any model and any agent harness.
+
+<h2><span className="num">6</span>Subtract before you add</h2>
+
+Dead code is a prompt too, because agents copy patterns from files nobody uses. Agents found and deleted about 18,600 lines of dead code, dead tests and unused feature flags in 19 PRs. Before each deletion, they searched every other repo for callers.
+
+The same goes for stale PRs. Months-old PRs cluttered every list an agent read. I asked each author still at Cedar, then closed 48.
+
+## What's next
+
+- **Make the checks block.** Two engines run type-aware lint that still isn't a required check, so a PR can merge with a new violation.
+- **Port the rules that matter most.** Her headline rule bans `useEffect` outside framework code. Our two React apps have 816 and 229 calls and no rule.
+- **Build verification next.** Her team spends most of its tokens on agents that drive the real app and show proof. Only one of our repos has that, and it has no map of features to prove.
+- **Make the routines lower a count.** Each weekly cleanup agent should shrink a recorded count and propose one new check.
+
+## If you're starting out
+
+1. **Treat the repo as the prompt.** Delete what you don't want copied before you write rules about it.
+2. **Record, then ratchet.** A suppressions file lets a strict rule land today without fixing every old violation.
+3. **Put the fix in the error message.** It is often the only text an agent reads.
+4. **Test your docs.** Find out what agents load, then run the same task with less text. You may need less than you think.
